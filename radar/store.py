@@ -60,6 +60,22 @@ def init() -> None:
         c.executescript(SCHEMA)
 
 
+KEEP_SCANS = 720          # ~12 hours at a 60s cadence
+
+
+def prune(keep: int = KEEP_SCANS) -> None:
+    """Bound the database. Snapshots are evidence, not an archive: keep the
+    recent window that persistence actually needs and drop the rest."""
+    with conn() as c:
+        cutoff = c.execute("SELECT id FROM scans ORDER BY id DESC LIMIT 1 OFFSET ?", (keep,)).fetchone()
+        if not cutoff:
+            return
+        old = int(cutoff["id"])
+        c.execute("DELETE FROM spreads WHERE scan_id <= ?", (old,))
+        c.execute("DELETE FROM pools WHERE scan_id <= ?", (old,))
+        c.execute("DELETE FROM scans WHERE id <= ?", (old,))
+
+
 def record_scan(network: str, pools: list[dict], spreads: list[dict]) -> int:
     ts = time.time()
     with conn() as c:
@@ -81,6 +97,8 @@ def record_scan(network: str, pools: list[dict], spreads: list[dict]) -> int:
             [(scan_id, ts, network, s["pair"], s["buy_dex"], s["sell_dex"], s["size_usd"],
               s["gross_bp"], s["net_bp"], s["net_usd"]) for s in spreads],
         )
+    if scan_id % 20 == 0:
+        prune()
     return scan_id
 
 
