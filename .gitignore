@@ -1,0 +1,10 @@
+.env
+*.db
+data/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+*.mp4
+*.wav
+renders/

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SolPulse DEX Radar — real executable spread, not headline spread</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <div class="brand">
+      <span class="mark">◈</span>
+      <div>
+        <h1>SolPulse <em>DEX Radar</em></h1>
+        <p class="tagline">Cross-venue Solana spreads, priced after fees and impact — and timed for how long they actually survive.</p>
+      </div>
+    </div>
+    <div class="status" id="status">
+      <span class="pill" id="pill-cg">CoinGecko …</span>
+      <span class="pill" id="pill-rpc">Solana RPC …</span>
+      <span class="pill" id="pill-slot">slot —</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="controls">
+    <label>Network
+      <select id="network"></select>
+    </label>
+    <label>Trade size
+      <select id="size">
+        <option value="500">$500</option>
+        <option value="2500" selected>$2,500</option>
+        <option value="10000">$10,000</option>
+      </select>
+    </label>
+    <button id="scan" class="primary">Run scan</button>
+    <button id="lab" class="ghost">Long-tail lab</button>
+    <span class="muted" id="scan-meta"></span>
+  </section>
+
+  <section class="stats" id="stats">
+    <div class="stat"><span class="k">Venues</span><span class="v" id="s-venues">—</span></div>
+    <div class="stat"><span class="k">Pools</span><span class="v" id="s-pools">—</span></div>
+    <div class="stat"><span class="k">Multi-venue pairs</span><span class="v" id="s-pairs">—</span></div>
+    <div class="stat"><span class="k">Ghost pools filtered</span><span class="v warn" id="s-ghost">—</span></div>
+    <div class="stat"><span class="k">Executable</span><span class="v" id="s-exec">—</span></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Executable spread book</h2>
+      <p class="hint">net = spread − both venue fees − price impact on <strong>both</strong> legs. Negative net means the "opportunity" is a number, not a trade.</p>
+    </div>
+    <div class="table-wrap">
+      <table id="spread-table">
+        <thead>
+          <tr>
+            <th>Pair</th><th>Buy on</th><th>Sell on</th><th class="num">Size</th>
+            <th class="num">Gross</th><th class="num">Fees</th><th class="num">Impact</th>
+            <th class="num">Net bp</th><th class="num">Net $</th><th>Persistence</th>
+          </tr>
+        </thead>
+        <tbody id="spread-body"><tr><td colspan="10" class="empty">Run a scan to price the book.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" id="lab-panel" hidden>
+    <div class="panel-head">
+      <h2>Long-tail persistence lab</h2>
+      <p class="hint">The same engine across chains. Most long-tail venues have <em>zero</em> net edge after fees — that is the finding, not a bug.</p>
+    </div>
+    <div class="table-wrap">
+      <table id="lab-table">
+        <thead><tr><th>Network</th><th class="num">Venues</th><th class="num">Pools</th><th class="num">Ghost</th><th>Best pair</th><th class="num">Best net bp</th><th class="num">Net $</th><th>Verdict</th></tr></thead>
+        <tbody id="lab-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="split">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Wallet execution quality</h2>
+        <p class="hint">Paste any public Solana address. We reconstruct the price each swap actually paid and compare it with the pool's own OHLCV at that minute.</p>
+      </div>
+      <div class="row">
+        <input id="wallet-input" placeholder="Solana wallet address" spellcheck="false" />
+        <button id="wallet-run" class="primary">Audit</button>
+      </div>
+      <div id="wallet-result" class="result"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Onchain safety</h2>
+        <p class="hint">Live Solana RPC: mint authority, freeze authority, supply and slot for any mint.</p>
+      </div>
+      <div class="row">
+        <input id="mint-input" placeholder="SPL token mint address" spellcheck="false" />
+        <button id="mint-run" class="primary">Verify</button>
+      </div>
+      <div id="mint-result" class="result"></div>
+    </div>
+  </section>
+
+  <section class="panel notes">
+    <h2>How to read this</h2>
+    <ul>
+      <li><strong>Ghost pools</strong> — a pool holding almost no base token still reports a price, because price is a reserve ratio. Those are filtered before they can manufacture a spread.</li>
+      <li><strong>Impact</strong> — constant-product approximation: trading <em>size</em> against a pool of <em>reserve</em> moves price by about size ÷ (reserve ÷ 2), applied to both legs.</li>
+      <li><strong>Persistence</strong> — every scan is stored. A spread is <em>persistent</em> only if it survives three consecutive snapshots; <em>one-block</em> means it existed for a single sample.</li>
+      <li><strong>No fabricated data</strong> — every number on this page comes from a live CoinGecko/GeckoTerminal call or a live Solana Mainnet RPC call made during the request.</li>
+      <li><strong>Positive net is a lead, not a fill</strong> — indexer prices refresh per venue at different cadences, so a green row can be a stale quote on one side. Confirm with a router quote at the intended size before acting; persistence is the guard against one-snapshot phantoms.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p class="attrib">
+    <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Data provided by CoinGecko</a>
+    — pools, OHLCV and trades via CoinGecko Onchain / GeckoTerminal; token safety via Solana Mainnet RPC.
+  </p>
+  <p class="fine">SolPulse DEX Radar · open source · not financial advice. Spreads are measured, not recommended.</p>
+</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
